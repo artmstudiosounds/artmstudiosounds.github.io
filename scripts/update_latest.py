@@ -13,7 +13,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 CHANNEL_ID = "UCSKjTVVAAJ8VhWMrOR_bMUQ"
-FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + CHANNEL_ID
+# "UULF" + channel id without its "UC" prefix is YouTube's long-form-only uploads
+# playlist. The plain channel feed lists only the newest 15 uploads of any kind,
+# which on this channel are often all Shorts.
+FEED = "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + CHANNEL_ID[2:]
 OUT = Path(__file__).resolve().parent.parent / "assets" / "latest.json"
 KEEP = 6
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
