@@ -289,6 +289,12 @@ footer p{margin:4px 0}
       <div class="rule"></div>
     </div>
 
+    <!-- Filled automatically from assets/latest.json (updated hourly from YouTube by .github/workflows/update-latest.yml) -->
+    <div id="latest" hidden>
+      <div class="group-title"><h3><span class="ko">새로 올라온 음악</span><span class="en">Just Uploaded</span></h3><span></span></div>
+      <div class="grid" id="latestGrid"></div>
+    </div>
+
     <div class="group-title"><h3><span class="ko">결혼식</span><span class="en">Weddings</span></h3><span></span></div>
     <div class="grid">
       <article class="card">
@@ -847,9 +853,9 @@ document.getElementById("igMore")?.addEventListener("click",e=>{document.getElem
   window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
 
   // lightweight YouTube: thumbnail first, iframe only on click
-  document.querySelectorAll('.thumb[data-id]').forEach(function(b){
+  function initThumb(b){
     var id=b.dataset.id;
-    b.style.backgroundImage='url(https://i.ytimg.com/vi/'+id+'/maxresdefault.jpg)';
+    b.style.backgroundImage='url(https://i.ytimg.com/vi/'+id+'/'+(b.dataset.thumb||'maxresdefault')+'.jpg)';
     b.addEventListener('click',function(){
       if(b.querySelector('iframe')) return;
       var f=document.createElement('iframe');
@@ -858,7 +864,28 @@ document.getElementById("igMore")?.addEventListener("click",e=>{document.getElem
       f.allowFullscreen=true; f.title='YouTube';
       b.appendChild(f);
     });
-  });
+  }
+  document.querySelectorAll('.thumb[data-id]').forEach(initThumb);
+
+  // newest uploads, written by the hourly GitHub Action; the row stays hidden if the file is missing
+  fetch('/assets/latest.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+    var list=d&&d.videos||[]; if(!list.length) return;
+    var grid=document.getElementById('latestGrid'), week=7*864e5;
+    list.slice(0,3).forEach(function(v){
+      if(!/^[\w-]{11}$/.test(v.id)) return;
+      var card=document.createElement('article'); card.className='card';
+      var b=document.createElement('button'); b.className='thumb'; b.dataset.id=v.id; b.dataset.thumb='hqdefault';
+      b.setAttribute('aria-label','재생');
+      var play=document.createElement('i'); play.className='play'; b.appendChild(play);
+      if(Date.now()-new Date(v.published).getTime()<week){
+        var n=document.createElement('span'); n.className='new'; n.textContent='NEW'; b.appendChild(n);
+      }
+      var body=document.createElement('div'); body.className='body';
+      var h=document.createElement('h4'); h.textContent=v.title; body.appendChild(h);
+      card.appendChild(b); card.appendChild(body); grid.appendChild(card); initThumb(b);
+    });
+    if(grid.children.length) document.getElementById('latest').hidden=false;
+  }).catch(function(){});
 })();
 </script>
 </body>
