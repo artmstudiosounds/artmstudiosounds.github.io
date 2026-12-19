@@ -19,6 +19,9 @@ CHANNEL_ID = "UCSKjTVVAAJ8VhWMrOR_bMUQ"
 FEED = "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + CHANNEL_ID[2:]
 OUT = Path(__file__).resolve().parent.parent / "assets" / "latest.json"
 KEEP = 6
+# "UUSH" + id = the channel's Shorts-only uploads playlist
+SHORTS_FEED = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH" + CHANNEL_ID[2:]
+KEEP_SHORTS = 12
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
 UA = {"User-Agent": "Mozilla/5.0 (compatible; site-updater)"}
 
@@ -72,11 +75,30 @@ def main():
             videos.append(v)
         if len(videos) == KEEP:
             break
-    if not videos:
-        print("no long-form videos in feed; leaving latest.json untouched")
-        return
-    new = json.dumps({"videos": videos}, ensure_ascii=False, indent=2) + "\n"
     old = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+    try:
+        prev = json.loads(old) if old else {}
+    except ValueError:
+        prev = {}
+    if not videos:
+        print("no long-form videos in feed; keeping previous list")
+        videos = prev.get("videos", [])
+
+    # Shorts: the UUSH playlist lists public Shorts only, newest first
+    shorts = prev.get("shorts", [])
+    if len(sys.argv) == 1:
+        try:
+            req = urllib.request.Request(SHORTS_FEED, headers=UA)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                got = parse(r.read().decode("utf-8"))[:KEEP_SHORTS]
+            if got:
+                shorts = got
+        except (OSError, ET.ParseError) as e:
+            print("shorts feed failed, keeping previous list:", e)
+    if not videos and not shorts:
+        print("nothing to write; leaving latest.json untouched")
+        return
+    new = json.dumps({"videos": videos, "shorts": shorts}, ensure_ascii=False, indent=2) + "\n"
     if new != old:
         OUT.write_text(new, encoding="utf-8")
         print("updated", OUT.name, "->", videos[0]["title"])
